@@ -40,7 +40,6 @@
     "ItemTagsMixin",
     "BeeTreeMixin",
     "BeeSaplingMixin",
-    "BeeLookMixin",
     "LivingLookHelperMixin",
     "FoodEffectMixin",
     "BiomeTagsMixin",

@@ -31,5 +31,5 @@ public final class BlockBrushable extends BaseBlock {
 		}
 	}
 	@Override @SideOnly(Side.CLIENT) public void registerBlockIcons(IIconRegister atlas) { stages = new IIcon[4]; for (int i = 0; i < 4; i++) stages[i] = atlas.registerIcon(name + "_" + i); blockIcon = stages[0]; }
-	@Override @SideOnly(Side.CLIENT) public IIcon getIcon(IBlockAccess world, int x, int y, int z, int side) { TileEntity tile = world.getTileEntity(x, y, z); return stages[tile instanceof TileEntityBrushable ? Math.min(3, (((TileEntityBrushable) tile).progress + 2) / 3) : 0]; }
+	@Override @SideOnly(Side.CLIENT) public IIcon getIcon(IBlockAccess world, int x, int y, int z, int side) { TileEntity tile = world.getTileEntity(x, y, z); return stages[tile instanceof TileEntityBrushable ? ((TileEntityBrushable) tile).dusted() : 0]; }
 }

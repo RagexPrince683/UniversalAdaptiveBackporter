@@ -16,6 +16,7 @@ final class ContainedWaterAccess implements IBlockAccess {
 		if (own(x, y, z)) return true;
 		Block block = delegate.getBlock(x, y, z);
 		return block instanceof ganymedes01.etfuturum.blocks.BlockSeagrass
+				|| block instanceof ganymedes01.etfuturum.blocks.BlockBubbleColumn
 				|| block instanceof ganymedes01.etfuturum.blocks.BlockAquaticPlant plant && plant.submerged
 				|| block instanceof ganymedes01.etfuturum.blocks.BlockDriedGhast && (delegate.getBlockMetadata(x, y, z) & 4) != 0
 				|| block instanceof ganymedes01.etfuturum.blocks.BlockCampfire && (delegate.getBlockMetadata(x, y, z) & 8) != 0;

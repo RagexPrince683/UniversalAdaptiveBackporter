@@ -34,9 +34,7 @@ public final class ReleasedBlockRenderer extends BlockModelBase {
 	@Override public boolean renderWorldBlock(IBlockAccess world, int x, int y, int z, Block block, int id, RenderBlocks renderer) {
 		if ((block instanceof BlockCampfire || block instanceof BlockDriedGhast || block instanceof BlockAquaticPlant) && net.minecraftforge.client.ForgeHooksClient.getWorldRenderPass() == 1) {
 			if (block instanceof BlockCampfire ? (world.getBlockMetadata(x, y, z) & 8) == 0 : block instanceof BlockDriedGhast ? (world.getBlockMetadata(x, y, z) & 4) == 0 : !((BlockAquaticPlant) block).submerged) return false;
-			IBlockAccess previous = renderer.blockAccess;
-			try { renderer.blockAccess = new ContainedWaterAccess(world, x, y, z); return renderer.renderBlockLiquid(net.minecraft.init.Blocks.water, x, y, z); }
-			finally { renderer.blockAccess = previous; }
+			return ContainedWaterRenderer.render(renderer, world, x, y, z);
 		}
 		if(block instanceof BlockBookStorage){((BlockBookStorage)block).render(world,x,y,z,renderer.hasOverrideBlockTexture()?renderer.overrideBlockTexture:null);return true;}
         ReleasedBlockModel selected = block instanceof BlockKelp kelp ? kelp.getReleasedModel(world.getBlock(x, y + 1, z) != block) : model(block, world.getBlockMetadata(x, y, z));

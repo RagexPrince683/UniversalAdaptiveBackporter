@@ -3,6 +3,7 @@ package ganymedes01.etfuturum.entities;
 import com.google.common.collect.Lists;
 import ganymedes01.etfuturum.*;
 import ganymedes01.etfuturum.api.crops.IBeeGrowable;
+import ganymedes01.etfuturum.entities.ai.LookHelperControl;
 
 
 
@@ -78,10 +79,22 @@ public class EntityBee extends EntityAnimal {
         };
 
 		moveHelper = new BeeMoveHelper(this);
+		((LookHelperControl) this).etfu$setLookHelper(new BeeLookHelper());
 		addTasks();
 		((PathNavigateFlying)getNavigator()).setCanOpenDoors(false);
 		((PathNavigateFlying)getNavigator()).setCanEnterDoors(true);
 		((PathNavigateFlying)getNavigator()).setCanFloat(false);
+	}
+
+	private final class BeeLookHelper extends EntityLookHelper {
+		private BeeLookHelper() {
+			super(EntityBee.this);
+		}
+
+		@Override
+		public void onUpdateLook() {
+			if (!isAngry()) super.onUpdateLook();
+		}
 	}
 
 	@Override

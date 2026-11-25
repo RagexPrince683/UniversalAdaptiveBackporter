@@ -21,3 +21,15 @@
 2026-11-12 12:56 — Restore Husk and Parched drowning
 
 - Both targets: remove underwater-breathing immunity from Husks and Parched so submerged mobs lose air, take normal drowning damage and die. Retain their sinking behavior and the existing 1.7.10 Husk conversion logic.
+
+2026-11-25 00:47 ? Restore legacy dye rewards from released loot tables
+
+- 1.12.2: resolve vanilla color dyes to their native item metadata. Trail Ruins suspicious gravel now reveals and drops the dye selected by its loot table. The existing UAB dye variants retain their configuration and item identities.
+
+2026-11-25 00:52 ? Keep bee look control compatible with Thaumic Augmentation
+
+- 1.12.2: give bees a local look helper that suppresses look updates while angry. This removes the core Mixin that failed under the Thaumic Augmentation access transformer on both Forge and Cleanroom.
+
+2026-11-25 00:55 ? Restore the brushable loot reveal pose and lighting
+
+- Both targets: move revealed items with the visible dust stages, use the stored brushing face to orient the item, and sample lighting on that face. Restore the previous lightmap values after drawing.

@@ -1,8 +1,11 @@
 package ganymedes01.etfuturum.recipes;
 
+import cpw.mods.fml.common.registry.GameRegistry;
 import ganymedes01.etfuturum.ModBlocks;
+import ganymedes01.etfuturum.compat.ContentCompatibility;
 import net.minecraft.block.Block;
 import net.minecraft.init.Blocks;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import java.util.*;
 
@@ -124,9 +127,45 @@ public final class StonecuttingRecipes {
 			forms(ModBlocks.COPPER_BLOCK, base + 4, ModBlocks.CUT_COPPER_SLAB, i, copperStairs[i], null, 0);
 			cut(ModBlocks.COPPER_BLOCK, base + 4, ModBlocks.CHISELED_COPPER, i, 1);
 		}
+		undergroundBiomes();
 		// Flatten only one-block transformations: slabs never become a source for free material.
 		for (Recipe edge : EDGES) expand(edge.input, edge.input, new HashSet<String>());
 	}
+	private static void undergroundBiomes() {
+		if (!ContentCompatibility.enabled("undergroundbiomes")) return;
+		String[] stones = {"igneousStone", "metamorphicStone", "sedimentaryStone"};
+		for (String stone : stones) {
+			ubcForms(stone);
+			// UBC 0.9.0 only registers bricks and cobbles for the first two classes of rock.
+			if (stone.equals("sedimentaryStone")) continue;
+			String bricks = stone + "Brick";
+			ubcForms(bricks);
+			ubcForms(stone.replace("Stone", "Cobblestone"));
+			Block natural = ubc(stone), brickBlock = ubc(bricks);
+			for (int meta = 0; meta < 8; meta++) cut(natural, meta, brickBlock, meta, 1);
+		}
+	}
+
+	private static void ubcForms(String name) {
+		Block stone = ubc(name);
+		if (stone == null) return;
+		Block slab = ubc(name + "HalfSlab");
+		String source = stone.getUnlocalizedName();
+		Block wall = ubc("wall." + source);
+		for (int meta = 0; meta < 8; meta++) {
+			cut(stone, meta, slab, meta, 2);
+			// Each stair block holds two rock types. Bit 3 selects the second rock.
+			cut(stone, meta, ubc("stairs." + source + meta / 2), (meta % 2) * 8, 1);
+			cut(stone, meta, wall, meta, 1);
+			cut(stone, meta, ubc("button." + source + meta), meta, 1);
+		}
+	}
+
+	private static Block ubc(String name) {
+		Block block = GameRegistry.findBlock("UndergroundBiomes", name);
+		return block != null && Item.getItemFromBlock(block) != null ? block : null;
+	}
+
 	private static void expand(ItemStack root, ItemStack current, Set<String> visited) {
 		String key = net.minecraft.item.Item.getIdFromItem(current.getItem()) + ":" + current.getItemDamage();
 		if (!visited.add(key)) return;

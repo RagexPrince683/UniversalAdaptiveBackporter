@@ -3,7 +3,6 @@ package ganymedes01.etfuturum.client.renderer.block;
 import com.gtnewhorizons.angelica.api.ThreadSafeISBRH;
 import net.minecraft.block.Block;
 import net.minecraft.client.renderer.RenderBlocks;
-import net.minecraft.init.Blocks;
 import net.minecraft.world.IBlockAccess;
 import net.minecraftforge.client.ForgeHooksClient;
 
@@ -17,7 +16,7 @@ public class BlockBubbleColumnRenderer extends BlockModelBase {
 	@Override
 	public boolean renderWorldBlock(IBlockAccess world, int x, int y, int z, Block block, int modelId, RenderBlocks renderer) {
 		if (ForgeHooksClient.getWorldRenderPass() == 1) {
-			return renderer.renderBlockLiquid(Blocks.water, x, y, z);
+			return ContainedWaterRenderer.render(renderer, world, x, y, z);
 		}
 		return false;
 	}

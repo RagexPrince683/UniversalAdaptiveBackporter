@@ -19,6 +19,7 @@ public class TileEntityBrushable extends TileEntity {
 	private long seed;
 	private ItemStack loot;
 	public void configure(String table, long seed) { this.lootTable = table; this.seed = seed; loot = null; progress = 0; markDirty(); }
+	public int dusted() { return progress == 0 ? 0 : progress < 3 ? 1 : progress < 6 ? 2 : 3; }
 	public ItemStack revealedItem() { return progress == 0 ? null : loot; }
 	public boolean brush(int side) {
 		if (worldObj == null || worldObj.isRemote || cooldown > 0 || !(getBlockType() instanceof BlockBrushable)) return false;
@@ -26,13 +27,15 @@ public class TileEntityBrushable extends TileEntity {
 			List<ItemStack> items = UndergroundLoot.roll(lootTable, new Random(seed));
 			loot = items.isEmpty() ? null : items.get(0); lootTable = "";
 		}
-		face = side; idle = 0; cooldown = 10; progress++;
+		if (progress == 0) face = side;
+		idle = 0; cooldown = 10; progress++;
 		worldObj.playSoundEffect(xCoord + .5, yCoord + .5, zCoord + .5, "dig.sand", .7F, 1);
 		if (progress < 10) { sync(); return false; }
 		if (loot != null) {
 			ForgeDirection direction = ForgeDirection.getOrientation(face);
 			EntityItem item = new EntityItem(worldObj, xCoord + .5 + direction.offsetX * .7, yCoord + .5 + direction.offsetY * .7, zCoord + .5 + direction.offsetZ * .7, loot.copy());
-			item.motionX = item.motionY = item.motionZ = 0; worldObj.spawnEntityInWorld(item);
+			item.motionX = item.motionY = item.motionZ = 0;
+			if (!worldObj.spawnEntityInWorld(item)) { progress = 9; sync(); return false; }
 		}
 		loot = null; worldObj.setBlock(xCoord, yCoord, zCoord, ((BlockBrushable) getBlockType()).base, 0, 3); return true;
 	}
@@ -43,11 +46,11 @@ public class TileEntityBrushable extends TileEntity {
 	}
 	private void sync() { markDirty(); worldObj.markBlockForUpdate(xCoord, yCoord, zCoord); }
 	@Override public void writeToNBT(NBTTagCompound tag) {
-		super.writeToNBT(tag); tag.setInteger("BrushProgress", progress); tag.setInteger("BrushFace", face); tag.setInteger("BrushIdle", idle); tag.setString("LootTable", lootTable); tag.setLong("LootTableSeed", seed);
+		super.writeToNBT(tag); tag.setInteger("BrushProgress", progress); tag.setInteger("BrushFace", face); tag.setInteger("BrushIdle", idle); tag.setInteger("BrushCooldown", cooldown); tag.setString("LootTable", lootTable); tag.setLong("LootTableSeed", seed);
 		if (loot != null) tag.setTag("Item", loot.writeToNBT(new NBTTagCompound()));
 	}
 	@Override public void readFromNBT(NBTTagCompound tag) {
-		super.readFromNBT(tag); progress = Math.max(0, Math.min(9, tag.getInteger("BrushProgress"))); face = Math.max(0, Math.min(5, tag.getInteger("BrushFace"))); idle = tag.getInteger("BrushIdle");
+		super.readFromNBT(tag); progress = Math.max(0, Math.min(9, tag.getInteger("BrushProgress"))); face = Math.max(0, Math.min(5, tag.getInteger("BrushFace"))); idle = tag.getInteger("BrushIdle"); cooldown = Math.max(0, Math.min(10, tag.getInteger("BrushCooldown")));
 		lootTable = tag.getString("LootTable"); seed = tag.getLong("LootTableSeed"); loot = ItemStack.loadItemStackFromNBT(tag.getCompoundTag("Item"));
 	}
 	@Override public Packet getDescriptionPacket() {
