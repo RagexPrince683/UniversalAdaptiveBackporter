@@ -228,9 +228,11 @@ Recognizing community members whose bug reports and enhancement suggestions have
 
 | Rank | Issue Submitter | Bugs Reported | Enhancements Suggested | Total |
 |---|---|---|---|---|
-| 1 | [@branman5949](https://github.com/branman5949) | 16 | 12 | 28 |
-| 2 | [@GlowingFederal](https://github.com/GlowingFederal) | 5 | 0 | 5 |
-| 3 | [@UristMcFarmer](https://github.com/UristMcFarmer) | 2 | 0 | 2 |
-| 4 | [@DDRAIGOCH117](https://github.com/DDRAIGOCH117) | 1 | 0 | 1 |
-| 5 | [@VioletWyvern](https://github.com/VioletWyvern) | 1 | 0 | 1 |
+| 1 | [@branman5949](https://github.com/branman5949) | 16 | 13 | 29 |
+| 2 | [@GlowingFederal](https://github.com/GlowingFederal) | 6 | 0 | 6 |
+| 3 | [@Switch-Back18](https://github.com/Switch-Back18) | 2 | 0 | 2 |
+| 4 | [@UristMcFarmer](https://github.com/UristMcFarmer) | 2 | 0 | 2 |
+| 5 | [@DDRAIGOCH117](https://github.com/DDRAIGOCH117) | 1 | 0 | 1 |
+| 6 | [@VioletWyvern](https://github.com/VioletWyvern) | 1 | 0 | 1 |
+| 7 | [@YeLiangyuan](https://github.com/YeLiangyuan) | 0 | 1 | 1 |
 <!-- UAB_ISSUE_LEADERBOARD_END -->
