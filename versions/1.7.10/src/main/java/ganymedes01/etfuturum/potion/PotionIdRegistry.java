@@ -2,8 +2,13 @@ package ganymedes01.etfuturum.potion;
 
 import cpw.mods.fml.common.Loader;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
+import io.netty.buffer.Unpooled;
 import net.minecraft.launchwrapper.Launch;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.network.PacketBuffer;
+import net.minecraft.network.play.server.S1DPacketEntityEffect;
 import net.minecraft.potion.Potion;
+import net.minecraft.potion.PotionEffect;
 import net.minecraftforge.event.world.WorldEvent;
 import org.apache.logging.log4j.LogManager;
 
@@ -20,17 +25,22 @@ import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 
 /**
  * Cooperative 1.7.10 allocation protocol, shared on disk with other participating mods.
- * Construction reserves legacy overrides; load-complete allocates against the live registry.
+ * Construction reserves explicit IDs; load-complete allocates against the live registry.
  * Each native mod carries its own implementation so neither requires the other.
  */
 public final class PotionIdRegistry {
     private static final File FILE = new File(Launch.minecraftHome, "config/legacy-potion-ids.properties");
     private static final String SCHEMA = "1";
+    private static final int NATIVE_MAX_ID = Byte.MAX_VALUE;
+    private static final int UNSIGNED_BYTE_MAX_ID = (1 << Byte.SIZE) - 1;
+    // Schema 1 is also read by other mods, whose allocation files accept signed-short IDs.
+    private static final int SCHEMA_MAX_ID = Short.MAX_VALUE;
     private final String owner;
-    private final Set<String> requested = new HashSet<String>();
+    private final Set<String> requested = new TreeSet<String>();
     private final Map<String, Potion> registered = new TreeMap<String, Potion>();
     private volatile Map<String, Integer> active = Collections.emptyMap();
 
@@ -44,20 +54,31 @@ public final class PotionIdRegistry {
             for (Map.Entry<String, Integer> entry : overrides.entrySet()) {
                 String key = owner + ":" + entry.getKey();
                 int override = entry.getValue();
-                if (override < -1) throw failure("Invalid override for " + key);
-                // Reject unsupported new requests before persisting a reservation that
-                // would otherwise survive a failed first startup.
-                if (override >= 0 && enabled.contains(entry.getKey())) requireSupported(key, override);
+                boolean enabledEffect = enabled.contains(entry.getKey());
+                if (override < -1 || override > SCHEMA_MAX_ID) throw failure("Invalid override for " + key);
                 String stored = data.getProperty(key);
                 if (stored == null || stored.equals("-1")) {
-                    if (override >= 0 || enabled.contains(entry.getKey())) data.setProperty(key, Integer.toString(override));
-                    else data.remove(key);
+                    if (override >= 0) {
+                        if (enabledEffect) {
+                            // DragonAPI can grow the array after construction. Check its final
+                            // bounds and codec during allocation, before creating any potions.
+                            int maximum = Loader.isModLoaded("DragonAPI") && !hasEndlessPotions()
+                                    ? UNSIGNED_BYTE_MAX_ID : maximumSupportedId();
+                            requireSupported(key, override, maximum);
+                            if (override < Potion.potionTypes.length) requireVacant(key, override);
+                        }
+                        data.setProperty(key, Integer.toString(override));
+                    } else {
+                        // Older cooperating allocators finalize every -1 entry, even in
+                        // pre-init. A new UAB automatic request must stay local until load-complete.
+                        data.remove(key);
+                    }
                 } else if (override >= 0 && Integer.parseInt(stored) != override)
                     throw failure(key + " requests " + override + " but its persisted allocation is " + stored
                             + " in config/legacy-potion-ids.properties. -1 reuses that saved identity;"
                             + " an explicit ID is only an initial assignment, not a save migration."
                             + " Restore the matching main configuration/allocation file before loading existing worlds.");
-                if (enabled.contains(entry.getKey())) requested.add(key);
+                if (enabledEffect) requested.add(key);
             }
             validate(data);
             write(FILE, data);
@@ -72,26 +93,21 @@ public final class PotionIdRegistry {
             for (String key : data.stringPropertyNames())
                 if (!key.equals("schema") && Integer.parseInt(data.getProperty(key)) >= 0)
                     reserved.add(Integer.parseInt(data.getProperty(key)));
-            // Native effect packets and NBT read signed bytes; wider allocations require a separate extension.
-            int limit = Math.min(127, Potion.potionTypes.length - 1);
-            for (String key : new java.util.TreeSet<String>(data.stringPropertyNames())) {
-                if (key.equals("schema") || Integer.parseInt(data.getProperty(key)) >= 0) continue;
-                int id = 1;
-                while (id <= limit && (reserved.contains(id) || Potion.potionTypes[id] != null)) id++;
-                if (id > limit) throw failure("No free native potion slot for " + key
-                        + ". The runtime registry has " + Potion.potionTypes.length
-                        + " slots. An appropriate ID extension or explicit pack allocation is required.");
-                data.setProperty(key, Integer.toString(id));
-                reserved.add(id);
-            }
+            int limit = maximumSupportedId();
             TreeMap<String, Integer> result = new TreeMap<String, Integer>();
+            int nextFree = 1;
             for (String key : requested) {
-                int id = Integer.parseInt(data.getProperty(key));
-                requireSupported(key, id);
-                if (Potion.potionTypes[id] != null)
-                    throw failure(key + " ID " + id + " is occupied by " + Potion.potionTypes[id].getName()
-                            + " (" + Potion.potionTypes[id].getClass().getName() + ")"
-                            + ". Its persisted ID will not be silently reassigned.");
+                int id = Integer.parseInt(data.getProperty(key, "-1"));
+                if (id < 0) {
+                    while (nextFree <= limit && (reserved.contains(nextFree) || Potion.potionTypes[nextFree] != null)) nextFree++;
+                    if (nextFree > limit) throw failure("No free potion ID for " + key
+                            + " within 1.." + limit + " (live registry: " + Potion.potionTypes.length + " slots).");
+                    id = nextFree++;
+                    data.setProperty(key, Integer.toString(id));
+                } else {
+                    requireSupported(key, id, limit);
+                    requireVacant(key, id);
+                }
                 result.put(key, id);
             }
             write(FILE, data);
@@ -108,18 +124,51 @@ public final class PotionIdRegistry {
 
     public static int maximumSupportedId() {
         // An expanded array alone does not make signed-byte packets/NBT safe.
-        // The dummy module ID exists only when EndlessIDs' potion transformations are enabled.
-        return Math.min(Potion.potionTypes.length - 1,
-                Loader.isModLoaded("endlessids_potion") ? Short.MAX_VALUE : 127);
+        int lastSlot = Potion.potionTypes.length - 1;
+        if (hasEndlessPotions()) return Math.min(lastSlot, SCHEMA_MAX_ID);
+        if (lastSlot > NATIVE_MAX_ID && Loader.isModLoaded("DragonAPI") && hasDragonPotionCodec())
+            return Math.min(lastSlot, UNSIGNED_BYTE_MAX_ID);
+        return Math.min(lastSlot, NATIVE_MAX_ID);
     }
 
-    private void requireSupported(String key, int id) {
-        int maximum = maximumSupportedId();
+    private static boolean hasEndlessPotions() {
+        // This module ID exists only when EndlessIDs' potion transformations are enabled.
+        return Loader.isModLoaded("endlessids_potion");
+    }
+
+    private static boolean hasDragonPotionCodec() {
+        // DragonAPI stores Id as an int in NBT and writes an int after the entity ID
+        // in the add packet. The vanilla removal packet already reads an unsigned byte.
+        // Confirm the actual transforms, since DragonAPI can disable individual patches.
+        int testId = NATIVE_MAX_ID + 1;
+        PotionEffect effect = new PotionEffect(testId, 1);
+        if (effect.writeCustomPotionEffectToNBT(new NBTTagCompound()).getInteger("Id") != testId) return false;
+        PacketBuffer wire = new PacketBuffer(Unpooled.buffer());
+        try {
+            new S1DPacketEntityEffect(0, effect).writePacketData(wire);
+            wire.readInt();
+            return wire.readInt() == testId;
+        } catch (IOException exception) {
+            throw new IllegalStateException("Cannot check the DragonAPI potion packet codec", exception);
+        } finally {
+            wire.release();
+        }
+    }
+
+    private void requireSupported(String key, int id, int maximum) {
         if (id < 0 || id > maximum)
             throw failure(key + " ID " + id + " is unsupported by this runtime (0.." + maximum
                     + ", live registry: " + Potion.potionTypes.length + " slots). UAB supports 0..127 natively;"
-                    + " higher IDs require the enabled EndlessIDs potion module, including its packet/NBT extensions."
+                    + " higher IDs require compatible packet and NBT extensions."
                     + " Restore the matching config/allocation file for existing saves; IDs will not be remapped.");
+    }
+
+    private void requireVacant(String key, int id) {
+        Potion occupant = Potion.potionTypes[id];
+        if (occupant != null)
+            throw failure(key + " ID " + id + " is occupied by " + occupant.getName()
+                    + " (" + occupant.getClass().getName() + "). Existing IDs will not be reassigned."
+                    + " Check config/legacy-potion-ids.properties and the other mod's potion configuration.");
     }
 
     public void track(String name, Potion potion) {
@@ -212,7 +261,7 @@ public final class PotionIdRegistry {
             int id;
             try { id = Integer.parseInt(data.getProperty(key)); }
             catch (NumberFormatException exception) { throw new IllegalStateException("Invalid potion allocation for " + key, exception); }
-            if (id < -1 || id > Short.MAX_VALUE || id >= 0 && !occupied.add(id))
+            if (id < -1 || id > SCHEMA_MAX_ID || id >= 0 && !occupied.add(id))
                 throw new IllegalStateException("Invalid or duplicate potion allocation: " + key + "=" + id
                         + ". Preserve saved IDs and correct conflicting legacy overrides explicitly.");
         }
@@ -238,5 +287,9 @@ public final class PotionIdRegistry {
         }
     }
 
-    private IllegalStateException failure(String message) { return new IllegalStateException(owner + ": " + message); }
+    private IllegalStateException failure(String message) {
+        // Forge's old Log4j can fail while resolving a Potion subclass in a throwable's stack.
+        LogManager.getLogger(owner).error("Potion registration: {}", message);
+        return new IllegalStateException(owner + ": " + message);
+    }
 }

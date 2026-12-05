@@ -33,3 +33,8 @@
 2026-11-25 00:55 ? Restore the brushable loot reveal pose and lighting
 
 - Both targets: move revealed items with the visible dust stages, use the stored brushing face to orient the item, and sample lighting on that face. Restore the previous lightmap values after drawing.
+
+2026-12-04 15:27 — Correct potion allocation order and expanded IDs on 1.7.10
+
+- Keep new automatic UAB assignments private until load-complete. Older cooperating allocators can no longer assign UAB a slot before Thaumcraft and other mods finish registering their own effects. Preserve explicit reservations, saved assignments, world snapshots, and client/server allocation checks.
+- Use the live registry and supported potion packet and NBT formats when choosing an ID. Automatic allocation can use higher IDs with the EndlessIDs potion module or active DragonAPI potion patches when lower slots are full. Log invalid or occupied IDs before Forge reports the startup failure.
