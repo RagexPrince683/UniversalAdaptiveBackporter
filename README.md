@@ -233,7 +233,8 @@ Recognizing community members whose bug reports and enhancement suggestions have
 | 3 | [@Godslayer40000](https://github.com/Godslayer40000) | 2 | 0 | 2 |
 | 4 | [@Switch-Back18](https://github.com/Switch-Back18) | 2 | 0 | 2 |
 | 5 | [@UristMcFarmer](https://github.com/UristMcFarmer) | 2 | 0 | 2 |
-| 6 | [@DDRAIGOCH117](https://github.com/DDRAIGOCH117) | 1 | 0 | 1 |
-| 7 | [@VioletWyvern](https://github.com/VioletWyvern) | 1 | 0 | 1 |
-| 8 | [@YeLiangyuan](https://github.com/YeLiangyuan) | 0 | 1 | 1 |
+| 6 | [@carriontrooper](https://github.com/carriontrooper) | 1 | 0 | 1 |
+| 7 | [@DDRAIGOCH117](https://github.com/DDRAIGOCH117) | 1 | 0 | 1 |
+| 8 | [@VioletWyvern](https://github.com/VioletWyvern) | 1 | 0 | 1 |
+| 9 | [@YeLiangyuan](https://github.com/YeLiangyuan) | 0 | 1 | 1 |
 <!-- UAB_ISSUE_LEADERBOARD_END -->
